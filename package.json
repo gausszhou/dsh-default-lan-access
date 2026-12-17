@@ -1,7 +1,7 @@
 {
   "name": "dsh-lan-access",
-  "version": "0.1.3",
-  "description": "DSH plugin: bind the Web GUI to 0.0.0.0 for LAN access and polyfill crypto.randomUUID for non-secure (LAN HTTP) contexts. Trusted networks only.",
+  "version": "0.2.0",
+  "description": "DSH plugin: bind the Web GUI to a concrete local IPv4 for LAN access, admit local LAN/Tailscale/VPN authorities, and polyfill crypto.randomUUID for non-secure (LAN HTTP) contexts. Trusted networks only.",
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",

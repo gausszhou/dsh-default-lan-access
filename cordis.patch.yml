@@ -1,17 +1,34 @@
 # dsh-lan-access bundle patch — applied after the web-app layer, before the
-# user's own cordis.patch.yml. Two jobs:
-#   1) bind the Web GUI to all interfaces (LAN access, trusted networks only)
-#   2) mount this plugin's code row, which injects a crypto.randomUUID
-#      polyfill into the served index.html (see lib/index.js).
+# user's own cordis.patch.yml. Three jobs:
+#   1) bind the Web GUI to one concrete local IPv4 address (current DSH
+#      rejects unspecified/wildcard hosts such as 0.0.0.0). An explicit
+#      --host still wins; otherwise prefer a physical LAN interface.
+#   2) widen the /api Host/Origin trust fence to every local non-loopback
+#      IPv4 address, while preserving any --trusted-host authorities.
+#   3) mount this plugin's code row, which injects a crypto.randomUUID
+#      polyfill and the narrow-screen CSS into the served index.html.
 
 # 1) LAN binding: override the web-app bundle's webserver row. A patch
-# replaces the row's whole config, so every key it owns is restated.
+# replaces the row's whole config, so every key it owns is restated
+# (including tls and compression).
 - id: webserver
   config:
-    host: 0.0.0.0
+    host: !!js 'ctx.webStartup.host ?? (() => { const os = globalThis.process?.getBuiltinModule?.("os"); if (!os) return "127.0.0.1"; const all = []; for (const [name, addrs] of globalThis.Object.entries(os.networkInterfaces())) for (const addr of addrs ?? []) if (addr && (addr.family === "IPv4" || addr.family === 4) && !addr.internal) all.push({ name, address: addr.address }); const virtual = /^(docker|br-|veth|virbr|vmnet|tun|tap|wg|tailscale|zt|utun|podman)/i; const physical = all.find((item) => !virtual.test(item.name) && !item.address.startsWith("169.254.")); const named = all.find((item) => !virtual.test(item.name)); return (physical ?? named ?? all[0])?.address ?? "127.0.0.1"; })()'
     port: !!js ctx.webStartup.port ?? 3080
+    tls: !!js ctx.webStartup.tls
+    compression: gzip
+    compressionLevel: 1
+    compressionThresholdBytes: 1024
 
-# 2) Mount the code row. `inject: [webServer]` waits for the webserver
+# 2) Connection trust fence: keep invocation authorities (--trusted-host)
+# and add every current non-internal IPv4 literal (LAN / Tailscale / VPN).
+# The expression stays a single-line quoted YAML scalar; globals go through
+# globalThis because Loader evaluates it inside `with (ctx)`.
+- id: connection
+  config:
+    trustedHosts: !!js 'globalThis.Array.from(new globalThis.Set([...(ctx.webStartup?.trustedHosts ?? []), ...(() => { const os = globalThis.process?.getBuiltinModule?.("os"); if (!os) return []; return globalThis.Object.values(os.networkInterfaces()).flat().filter((addr) => addr && (addr.family === "IPv4" || addr.family === 4) && !addr.internal).map((addr) => addr.address); })()]))'
+
+# 3) Mount the code row. `inject: [webServer]` waits for the webserver
 # service so apply() can register an index tap.
 - insert:
     - id: lan-access

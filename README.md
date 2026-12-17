@@ -1,10 +1,3 @@
-> [!WARNING]
-> **暂停使用 / Temporarily unavailable**
->
-> 已发布的插件版本与新版 DSH 的监听地址限制不兼容，可能导致 Web 服务启动失败。请暂时不要安装或使用；已安装用户如遇启动失败，请移除插件并检查 webserver 配置。
->
-> Published versions are incompatible with recent DSH webserver host validation and may prevent startup. Please stop using this plugin for now.
-
 # dsh-lan-access
 
 让 DeepSeek Harness Web GUI 可在局域网内被其他设备访问的 DSH 插件（可信内网专用）。
@@ -16,16 +9,23 @@
 - **npm**: https://www.npmjs.com/package/dsh-lan-access
 - **GitHub**: https://github.com/Leon0555/dsh-lan-access
 
+> 已适配新版 DSH（在 `0.3.0-rc.2` 上验证）：使用 `webStartup` 服务、绑定具体本机 IPv4（新版拒绝 `0.0.0.0` 等未指定地址）、自动扩展 `connection.trustedHosts`，并兼容新版浏览器令牌认证流程。
+
 ## 功能
 
-1. **局域网绑定**：把 webserver 的 `host` 改为 `0.0.0.0`，手机/其他电脑可通过
-   `http://<运行DSH设备的IP>:3080` 访问（查 IP：`ipconfig getifaddr en0`）。
-2. **crypto.randomUUID polyfill**：浏览器只在安全上下文（HTTPS/localhost）暴露
-   `crypto.randomUUID`，局域网明文 HTTP 下不存在，会导致 DSH 的 RPC 全部失败
-   （项目/会话列表加载不出、无法添加工作区）。本插件向每次返回的 index.html
-   注入兜底实现（标准 UUID v4，`crypto.getRandomValues` 生成），任何设备的
-   浏览器访问都正常。
-3. **手机/窄屏自动适配**（v0.1.2+）：屏幕宽度 ≤820px 时自动切换为紧凑移动排版，
+1. **局域网绑定（具体地址）**：新版 webserver 在加载配置时硬性拒绝 `0.0.0.0`、`::` 等通配地址。
+   本插件自动从本机网卡选择一个**具体的非回环 IPv4**作为 `webserver.host`
+   （优先物理网卡，跳过 `docker`/`veth`/`br-*`/`virbr`/`vmnet`/`tun`/`tap`/`wg`/Tailscale 等虚拟接口和
+   `169.254.*` 链路本地地址；只有虚拟接口可用时再回退到它们，全无则回退 `127.0.0.1`）。
+   启动时仍可用 `--host <本机IP>` 显式指定监听地址（不会覆盖用户的显式选择）。
+2. **放行局域网 authority**：把本机当前所有非内部 IPv4（局域网 `192.168.x`、Tailscale `100.x`、VPN 等）
+   并入 `connection.trustedHosts`，同时保留所有 `--trusted-host` 参数，避免从局域网 IP 访问 `/api`
+   时被 Host/Origin 栅栏 403 拦截。
+3. **crypto.randomUUID polyfill**：浏览器只在安全上下文（HTTPS/localhost）暴露
+   `crypto.randomUUID`，局域网明文 HTTP 下不存在，会导致依赖它的前端/第三方插件 RPC 失败。
+   本插件向每次返回的 index.html 注入兜底实现（标准 UUID v4，`crypto.getRandomValues` 生成）。
+   新版 DSH 核心已自带安全上下文无关的 UUID 实现，polyfill 仅作为兼容兜底，在安全上下文下为空操作。
+4. **手机/窄屏自动适配**（v0.1.2+）：屏幕宽度 ≤820px 时自动切换为紧凑移动排版，
    无需任何配置。包括：
    - 字号压缩与排版收紧（消息流、代码块、标题层级）
    - 输入框 `font-size:16px`，规避 iOS 聚焦自动放大
@@ -54,65 +54,58 @@ dsh plugin --profile web add dsh-lan-access
 launchctl kickstart -k gui/$(id -u)/com.dsh.web   # 如果用 launchd 常驻
 ```
 
+## 使用与登录
+
+启动后日志会打印一行带进程令牌的登录地址，例如：
+
+```text
+dsh web: listening on 192.168.4.199 over plain HTTP; restrict this port to a trusted proxy or network
+dsh web: http://192.168.4.199:3080/?token=...
+```
+
+因为插件会自动绑定到本机局域网 IPv4，这条 URL 本身就是局域网可访问的登录入口：
+在手机/其他电脑上打开它即可换取签名 Cookie（默认 30 天），之后直接访问
+`http://<本机IP>:3080/`。也可以把日志中的 token 粘贴到登录页，或在已登录设备的
+**设置 → 远程连接** 中生成登录链接/配对码。
+
+> 新版 DSH 默认要求浏览器令牌认证：未携带 Cookie 直接访问 `http://<本机IP>:3080/` 会返回 401
+> 并显示登录页。`trustedHosts` 只是 Host/Origin 栅栏，不是身份认证；真正的访问控制由 DSH 的
+> 启动令牌 + 签名 Cookie 完成。插件不会绕过认证，也不会伪造“本机宿主所有权”来解锁本机专属操作。
+
+常用启动参数继续有效：`--port`、`--host`、`--trusted-host`、`--public-url`、
+`--tls-cert`/`--tls-key`。需要在本机访问时可用 `--host 127.0.0.1`；插件仍会把其他本机 IPv4
+加入 `trustedHosts`，便于配合端口转发。
+
 ## 卸载
 
 ```sh
 dsh plugin --profile web remove dsh-lan-access
 ```
 
-卸载后 webserver 恢复默认仅 `127.0.0.1`，polyfill 不再注入。
+卸载后 webserver 恢复默认仅 `127.0.0.1`，polyfill 与移动端 CSS 不再注入。
 
 ## 安全提醒
 
-- 绑定 `0.0.0.0` 后，同一网络内任何设备都能连接 DSH（**无认证**），
-  等于整网都能触达本机的命令执行能力。**仅限家庭/公司可信内网使用**，
-  公共 WiFi 请勿开启。
-- 建议：路由器/防火墙限制来源 IP；出外网访问请叠加 Tailscale 等隧道。
-
-## 远程访问限制（安全设计，本插件有意不绕过）
-
-DSH 把"配置平面"——**设置页、模型/Provider 管理、凭据、Agent Preset、
-目录选择、`llm.discoverModels`（模型探测）**等接口——**硬性限制为仅本机回环
-（127.0.0.1）可访问**。即使本插件将 Web 服务绑定到 `0.0.0.0`，这些接口从
-局域网 IP 访问仍会返回 `HTTP 403`（如"加载提供方目录失败: ... HTTP 403"）。
-
-这是 DSH 官方刻意的安全边界（`dsh-client-connection` 的 `PRIVILEGED_METHODS`）：
-`trustedHosts` 白名单只是 DNS 反绑定栅栏，**不是认证**；在真正的认证层出现
-之前，设置/凭据域必须保持仅本机可访问。
-
-**本插件不绕过这个栅栏**，也不提供代理/端口转发去改写请求头——那会把设置与
-凭据侦察能力暴露给局域网内任何设备，违背 DSH 的安全设计。
-
-### 远程（局域网）可用 vs 不可用
-
-| ✅ 远程正常 | ❌ HTTP 403（仅本机回环） |
-|---|---|
-| 对话、实时进度 | 设置页（模型、Provider 配置） |
-| 会话内模型选择（`llm.providers` / `llm.models`） | 凭据管理（`credentials.*`） |
-| 会话历史、工作区浏览 | Agent Preset 管理 |
-| 其余正常 API | 目录选择（`host.pickDirectory`）、`llm.discoverModels` |
-
-### 远程需要改设置怎么办
-
-- **日常路径**：在 Mac 本机（`http://127.0.0.1:3080`）完成模型/凭据配置，
-  远程设备只用于对话、看进度、选模型。
-- **唯一合规的完整方案**：SSH 本地端口转发
-  `ssh -L 3080:127.0.0.1:3080 用户@MacIP`，然后访问 `http://127.0.0.1:3080`
-  ——从服务端视角这仍是回环访问（不绕过栅栏），且自带 SSH 认证。
-  ⚠️ 需开启 Mac 的"远程登录"；SSH 会把命令行访问权限交给能登录的人，
-  请自行评估风险。
-- 期待官方后续加入真正的认证层后，配置平面可以安全地开放给局域网。
+- 插件会把 Web 服务绑定到一个非回环的本机 IPv4，该地址所在网络内的设备都能连接登录入口。
+  现在 DSH 有令牌认证，但明文 HTTP 会以未加密方式传输令牌与 Cookie，**仅限家庭/公司可信内网使用**，
+  公共 WiFi 请勿开启；出外网访问建议叠加 Tailscale 等隧道或配置 TLS。
+- 不要将启动日志中的 `?token=...` 登录链接发给不可信的人（它就是进程凭据）。
+- 建议用路由器/防火墙限制来源 IP，或自行收紧 `trustedHosts` —— 插件默认信任本机所有非内部 IPv4。
+- 少数依赖浏览器判断“本机回环”的宿主本地界面操作（例如设置页里的“打开配置文件”）在远程页面仍不显示；
+  普通对话、会话管理、模型/设置 API 在认证后可用。需要完整本机能力时仍可在服务器本机打开
+  `http://127.0.0.1:3080`，或通过 SSH 端口转发访问。
 
 ## 技术说明
 
-- 绑定：以 bundle patch 覆盖 `webserver` 行（`host: 0.0.0.0`，port 保持
-  `ctx.webStartup.port ?? 3080` 表达式）。
-- polyfill：代码行注入 `webServer`，用官方预留的 `tapIndex` 钩子向
-  index.html `<head>` 注入内联脚本；带幂等守卫，非安全上下文才生效，
-  本机 localhost 访问不受影响。
-- 手机适配：同一 `tapIndex` 注入 `<style>`（`@media (max-width:820px)` 兜底层，
-  选择器针对 DSH 的 `data-slot` / `data-chat-flow` / `data-composer-card` /
-  `role="dialog"` 等稳定结构属性）。
+- 绑定：bundle patch 覆盖 `webserver` 行并完整重述该行所有配置键（`host`、`port`、`tls`、
+  `compression`、`compressionLevel`、`compressionThresholdBytes`）。`host` 通过单行 `!!js`
+  表达式读取 `ctx.webStartup.host`（用户显式 `--host` 优先），否则枚举 `os.networkInterfaces()`
+  选出本机具体 IPv4。不再使用 `webRuntime`（新版已移除）。
+- 信任栅栏：覆盖 `connection` 行，将 `ctx.webStartup.trustedHosts` 与本机当前全部非内部 IPv4
+  去重合并写入 `trustedHosts`。
+- polyfill / 手机适配：代码行注入 `webServer`，用官方 `tapIndex` 钩子配合 `ctx.effect` 注册与释放，
+  向 index.html `<head>` 注入内联脚本与 `<style>`；注入带唯一标记
+  `<!--dsh-lan-access-->` 的幂等守卫，重复渲染不叠加，安全上下文下 polyfill 不生效。
 
 ## 许可证
 
