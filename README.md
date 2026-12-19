@@ -109,4 +109,4 @@ dsh plugin --profile web remove dsh-default-lan-access
 
 ## 许可证
 
-MIT © Leon0555
+MIT © gausszhou

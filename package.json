@@ -21,7 +21,7 @@
     "remote-access",
     "randomuuid"
   ],
-  "author": "Leon0555",
+  "author": "gausszhou",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/gausszhou/dsh-default-lan-access.git"
