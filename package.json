@@ -1,5 +1,5 @@
 {
-  "name": "dsh-lan-access",
+  "name": "dsh-default-lan-access",
   "version": "0.2.0",
   "description": "DSH plugin: bind the Web GUI to a concrete local IPv4 for LAN access, admit local LAN/Tailscale/VPN authorities, and polyfill crypto.randomUUID for non-secure (LAN HTTP) contexts. Trusted networks only.",
   "license": "MIT",
@@ -24,7 +24,7 @@
   "author": "Leon0555",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Leon0555/dsh-lan-access.git"
+    "url": "git+https://github.com/gausszhou/dsh-default-lan-access.git"
   },
   "dsh": {
     "bundle": {

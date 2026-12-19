@@ -1,13 +1,13 @@
-# dsh-lan-access
+# dsh-default-lan-access
 
 让 DeepSeek Harness Web GUI 可在局域网内被其他设备访问的 DSH 插件（可信内网专用）。
 同一局域网下，手机/平板/电脑打开浏览器即可直接访问你某台设备上的 DSH——无需 SSH、无需内网穿透，npm 一键安装。
 
-[![npm version](https://img.shields.io/npm/v/dsh-lan-access)](https://www.npmjs.com/package/dsh-lan-access)
-[![License](https://img.shields.io/npm/l/dsh-lan-access)](LICENSE)
+[![npm version](https://img.shields.io/npm/v/dsh-default-lan-access)](https://www.npmjs.com/package/dsh-default-lan-access)
+[![License](https://img.shields.io/npm/l/dsh-default-lan-access)](LICENSE)
 
-- **npm**: https://www.npmjs.com/package/dsh-lan-access
-- **GitHub**: https://github.com/Leon0555/dsh-lan-access
+- **npm**: https://www.npmjs.com/package/dsh-default-lan-access
+- **GitHub**: https://github.com/gausszhou/dsh-default-lan-access
 
 > 已适配新版 DSH（在 `0.3.0-rc.2` 上验证）：使用 `webStartup` 服务、绑定具体本机 IPv4（新版拒绝 `0.0.0.0` 等未指定地址）、自动扩展 `connection.trustedHosts`，并兼容新版浏览器令牌认证流程。
 
@@ -42,11 +42,11 @@
 ## 安装（从 npm）
 
 ```sh
-dsh plugin --profile web add dsh-lan-access
+dsh plugin --profile web add dsh-default-lan-access
 ```
 
 > 需要 pnpm（`npm i -g pnpm`）。本地开发安装可用
-> `dsh plugin --profile web add file:/path/to/dsh-lan-access`。
+> `dsh plugin --profile web add file:/path/to/dsh-default-lan-access`。
 
 安装后重启服务生效：
 
@@ -79,7 +79,7 @@ dsh web: http://192.168.4.199:3080/?token=...
 ## 卸载
 
 ```sh
-dsh plugin --profile web remove dsh-lan-access
+dsh plugin --profile web remove dsh-default-lan-access
 ```
 
 卸载后 webserver 恢复默认仅 `127.0.0.1`，polyfill 与移动端 CSS 不再注入。
@@ -105,7 +105,7 @@ dsh plugin --profile web remove dsh-lan-access
   去重合并写入 `trustedHosts`。
 - polyfill / 手机适配：代码行注入 `webServer`，用官方 `tapIndex` 钩子配合 `ctx.effect` 注册与释放，
   向 index.html `<head>` 注入内联脚本与 `<style>`；注入带唯一标记
-  `<!--dsh-lan-access-->` 的幂等守卫，重复渲染不叠加，安全上下文下 polyfill 不生效。
+  `<!--dsh-default-lan-access-->` 的幂等守卫，重复渲染不叠加，安全上下文下 polyfill 不生效。
 
 ## 许可证
 

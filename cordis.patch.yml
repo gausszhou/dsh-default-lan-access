@@ -1,4 +1,4 @@
-# dsh-lan-access bundle patch — applied after the web-app layer, before the
+# dsh-default-lan-access bundle patch — applied after the web-app layer, before the
 # user's own cordis.patch.yml. Three jobs:
 #   1) bind the Web GUI to one concrete local IPv4 address (current DSH
 #      rejects unspecified/wildcard hosts such as 0.0.0.0). An explicit
@@ -32,5 +32,5 @@
 # service so apply() can register an index tap.
 - insert:
     - id: lan-access
-      name: 'dsh-lan-access'
+      name: 'dsh-default-lan-access'
       inject: [webServer]
